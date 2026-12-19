@@ -105,7 +105,7 @@ function Driver(){
  },1)
  useMemo(()=>{
   const api={
-   hook,people,scene,gl,THREE,stage:()=>[...hook.stages.values()][0]??null,
+   hook,people,scene,gl,THREE,clone,stage:()=>[...hook.stages.values()][0]??null,
    localId,members:()=>here.map(p=>p.id),disconnect:()=>room?.close(),
    ready:()=>(thumb?!!scene.getObjectByName('thumb-figure'):here.every(p=>p.vrm))&&hook.stages.size>0,
    view(p:number[],t:number[],first=false,selfie=false){cam.p.fromArray(p);cam.t.fromArray(t);cam.first=first;cam.selfie=selfie},

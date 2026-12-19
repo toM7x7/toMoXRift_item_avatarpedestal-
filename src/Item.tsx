@@ -6,13 +6,13 @@ import type {Group} from 'three'
 import {createAbilityInput,type Ability,type AbilityInput} from './henshin/abilities'
 import {Pedestal,TOP,useFurniture,type Furniture} from './furniture'
 import {Exhibit,type Room} from './exhibit'
-import {isDisplay,LIMIT,type Display,type Signal} from './meeting'
+import {isDisplay,type Display,type Signal} from './meeting'
 import {connectLab} from './dev/control'
 import * as W from './words'
 
 export interface ItemProps{position?:[number,number,number];scale?:number}
 const LEAVE:Ability[]=[{id:'leave',label:W.LEAVE,keys:['KeyB'],xr:{hand:'left',button:4,name:'X'}}]
-const empty={height:0,wearing:false,unreadable:false,away:false,failed:false,changed:false,count:0}
+const empty={height:0,wearing:false,unreadable:false,away:false,failed:false,changed:false}
 
 export function Item({position,scale=1}:ItemProps){
  const {id}=useItem()
@@ -65,10 +65,9 @@ function Placed({id,kit}:{id:string;kit:Furniture}){
   const wearing=!!s.look&&m.joined!==null&&m.confirmed
   const unreadable=!!me&&s.worn.get(me)?.status==='unreadable'
   const changed=!s.look&&(m.unavailable||s.why==='another avatar now')
-  const count=m.who.length
   if(view.height!==height||view.away!==e.away||view.wearing!==wearing||view.unreadable!==unreadable||
-     view.changed!==changed||view.failed!==e.failed||view.count!==count)
-   setView({height,away:e.away,wearing,unreadable,changed,failed:e.failed,count})
+     view.changed!==changed||view.failed!==e.failed)
+   setView({height,away:e.away,wearing,unreadable,changed,failed:e.failed})
   const k=1-Math.exp(-8*dt)
   kit.glow.emissiveIntensity+=((height?1.45:0.32)-kit.glow.emissiveIntensity)*k
  })
@@ -79,12 +78,12 @@ function Placed({id,kit}:{id:string;kit:Furniture}){
  },[kit,view.height,view.wearing])
  const standText=!display?(view.failed?W.CANNOT_PUT:W.PUT):mine?W.TAKE_DOWN:
   view.away?(view.height?W.AWAY_SHOWN:W.AWAY_HIDDEN):view.changed?W.CHANGED:!view.height?W.WAITING:W.of(name)
- const action=view.wearing?(view.unreadable?W.CANNOT_WEAR:W.UNWEAR):view.count>=LIMIT?W.FULL:W.WEAR
+ const action=view.wearing?(view.unreadable?W.CANNOT_WEAR:W.UNWEAR):W.WEAR
  const toggle=()=>ref.current?.toggle()
  return <>
   <group ref={top} position={[0,TOP,0]}/>
   <Interactable id={`${id}:stand`} onInteract={()=>ref.current?.stand()} interactionText={standText} enabled={!!me}>
-   <Pedestal kit={kit} count={view.count}/>
+   <Pedestal kit={kit}/>
   </Interactable>
   {/* The actual puppet exists only at render time. A cheap permanent hit volume covers the head and torso. */}
   {view.height>0&&<Interactable id={`${id}:figure`} onInteract={toggle} interactionText={action} enabled={!!me}>

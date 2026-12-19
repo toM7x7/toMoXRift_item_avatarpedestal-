@@ -1,6 +1,5 @@
-import {useEffect,useLayoutEffect,useMemo,useRef} from 'react'
+import {useEffect,useMemo} from 'react'
 import * as THREE from 'three'
-import {LIMIT} from './meeting'
 
 export const TOP=0.2
 
@@ -28,33 +27,12 @@ export function useFurniture(){
 export type Furniture=ReturnType<typeof useFurniture>
 
 const FLAT:[number,number,number]=[-Math.PI/2,0,0]
-// One draw call for the eight inset lights. They follow the occupancy of this display.
-function Places({count}:{count:number}){
- const lights=useRef<THREE.InstancedMesh>(null)
- useLayoutEffect(()=>{
-  const m=lights.current!,matrix=new THREE.Matrix4(),color=new THREE.Color()
-  for(let i=0;i<LIMIT;i++){
-   const a=(i-(LIMIT-1)/2)*0.115
-   matrix.makeRotationY(a).setPosition(0.57*Math.sin(a),TOP,0.57*Math.cos(a))
-   m.setMatrixAt(i,matrix)
-   m.setColorAt(i,color.set(i<count?'#55ffe3':'#49546c'))
-  }
-  m.instanceMatrix.needsUpdate=true
-  if(m.instanceColor)m.instanceColor.needsUpdate=true
-  m.computeBoundingSphere()
- },[count])
- return <instancedMesh ref={lights} args={[undefined,undefined,LIMIT]}>
-  <cylinderGeometry args={[0.017,0.019,0.006,12]}/>
-  <meshBasicMaterial toneMapped={false}/>
- </instancedMesh>
-}
-export function Pedestal({kit,count=0}:{kit:Furniture;count?:number}){
+export function Pedestal({kit}:{kit:Furniture}){
  return(
   <group>
    <mesh geometry={kit.geo.base} material={kit.stone} castShadow receiveShadow/>
    <mesh geometry={kit.geo.band} material={kit.deep}/>
    <mesh geometry={kit.geo.trim} material={kit.brass}/>
-   <Places count={count}/>
    <mesh geometry={kit.geo.top} material={kit.deep} position={[0,TOP-0.002,0]} rotation={FLAT} receiveShadow/>
    <mesh geometry={kit.geo.ring} material={kit.glow} position={[0,TOP+0.001,0]} rotation={FLAT}/>
   </group>

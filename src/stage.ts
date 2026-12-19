@@ -69,10 +69,18 @@ export class Stage{
   this.look?.settle()
   const on=this.active
   on.clear()
+  // A large late-join snapshot must not build every skeleton in one frame.
+  // Local input always takes effect immediately, even if the local ID is last.
+  let created=0
+  const deadline=performance.now()+4
   if(this.look)for(const w of wearers){
    on.add(w.userId)
    let x=this.worn.get(w.userId)
-   if(!x)this.worn.set(w.userId,x=new Worn(this.scene,this.look,w.isLocal))
+   if(!x){
+    if(!w.isLocal&&created&&(created>=3||performance.now()>=deadline))continue
+    if(!w.isLocal)created++
+    this.worn.set(w.userId,x=new Worn(this.scene,this.look,w.isLocal))
+   }
    x.set(w)
   }
   for(const [id,x] of this.worn)if(!on.has(id)){x.dispose();this.worn.delete(id)}

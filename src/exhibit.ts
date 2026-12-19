@@ -19,6 +19,8 @@ export class Exhibit {
  private nextQuery=0
  private nextReport=0
  private nextReply=0
+ private replyAt=Infinity
+ private presentIds=new Set<string>()
  private nextSweep=0
  private people:Wearer[]=[]
  private pool=new Map<string,Wearer>()
@@ -62,6 +64,8 @@ export class Exhibit {
   this.meeting.begin(d,this.me,ownAction)
   this.nextQuery=0
   this.nextReply=0
+  this.replyAt=Infinity
+  this.nextReport=0
   this.nextSweep=0
  }
  private commit(d:Display|null){
@@ -87,7 +91,11 @@ export class Exhibit {
  }
  toggle(){
   if(!this.me||!this.stage.look||!this.display)return
-  if(this.meeting.toggle(this.room.now()))this.send({kind:'wear',joined:this.meeting.joined})
+  const now=this.room.now()
+  if(this.meeting.toggle(now)){
+   this.send({kind:'wear',joined:this.meeting.joined})
+   this.nextReport=now+12000+Math.random()*3000
+  }
  }
  leave(){if(this.meeting.joined!==null)this.toggle()}
 
@@ -99,17 +107,27 @@ export class Exhibit {
   if(m.joined!==null)this.send({kind:'wear',joined:m.joined})
  }
  receive(sender:string,signal:Signal,stamp:number){
-  const now=this.room.now(),m=this.meeting,was=m.joined
+  const now=this.room.now(),m=this.meeting
   if(!this.display||!this.me||!this.present(sender))return
   const action=m.receive(sender,signal,stamp,now)
-  if(action==='respond'&&now>=this.nextReply){
-   this.nextReply=now+250
-   this.report()
+  if(action==='respond'){
+   // Respond promptly for the display. Coalesce bursts of viewer queries into one
+   // staggered wearer report, including queries arriving during the cooldown.
+   if(this.me===this.display.owner&&now>=this.nextReply){
+    this.nextReply=now+250
+    this.report()
+   }else if((this.me===this.display.owner||m.joined!==null)&&this.replyAt===Infinity){
+    this.replyAt=Math.max(now,this.nextReply)+Math.random()*650
+   }
   }
-  if(was!==null&&m.joined===null)this.send({kind:'wear',joined:null})
  }
- departed(id:string){this.meeting.left(id);this.pool.delete(id)}
- private present(id:string){return id===this.me||this.room.users.remoteUsers.some(u=>u.id===id)}
+ departed(id:string){this.meeting.left(id);this.pool.delete(id);this.presentIds.delete(id)}
+ private present(id:string){
+  if(id===this.me||this.presentIds.has(id))return true
+  if(!this.room.users.remoteUsers.some(u=>u.id===id))return false
+  this.presentIds.add(id)
+  return true
+ }
  private person(id:string){
   const u=this.room.users,local=id===this.me
   const mv=local?u.getLocalMovement():u.getMovement(id)
@@ -125,26 +143,33 @@ export class Exhibit {
   return p
  }
  private gone(id:string,now:number){
-  if(this.present(id)||now-this.since<SETTLE_MS){this.absent.delete(id);return false}
+  if(id===this.me||this.presentIds.has(id)||now-this.since<SETTLE_MS){this.absent.delete(id);return false}
   if(!this.absent.has(id))this.absent.set(id,now)
   return now-this.absent.get(id)!>=ABSENT_MS
  }
  private sweep(d:Display,now:number){
   const m=this.meeting,s=this.stage
+  this.presentIds.clear()
+  for(const u of this.room.users.remoteUsers)this.presentIds.add(u.id)
   this.away=this.gone(d.owner,now)
   m.expire(now)
   for(const id of m.who)if(this.gone(id,now))this.departed(id)
-  for(const id of this.pool.keys())if(id!==d.owner&&!m.who.includes(id))this.pool.delete(id)
-  for(const id of this.absent.keys())if(id!==d.owner&&!m.who.includes(id))this.absent.delete(id)
+  for(const id of this.pool.keys())if(id!==d.owner&&!m.has(id))this.pool.delete(id)
+  for(const id of this.absent.keys())if(id!==d.owner&&!m.has(id))this.absent.delete(id)
   // A fresh viewer asks the owner to vouch for the current display, and wearers to announce themselves.
   if(now>=this.nextQuery){
    if(!this.nextQuery||(!this.away&&this.me!==d.owner&&(!m.confirmed||(!s.look&&!m.unavailable))))
     this.send({kind:'query'})
    this.nextQuery=now+(m.confirmed?3500:2000)
   }
-  if(now>=this.nextReport){
+  if(now>=this.replyAt){
+   this.report()
+   this.replyAt=Infinity
+   this.nextReply=now+750
+   this.nextReport=now+12000+Math.random()*3000
+  }else if(now>=this.nextReport){
    if(m.joined!==null)this.send({kind:'wear',joined:m.joined})
-   this.nextReport=now+15000
+   this.nextReport=now+12000+Math.random()*3000
   }
  }
  frame(firstPerson:boolean){

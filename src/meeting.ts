@@ -3,7 +3,6 @@ import type {BodySign} from './look'
 /** Only the scene provider is enabled. An official catalog ID must go through an entitled host resolver. */
 export type ExhibitSource={kind:'scene';sign:BodySign}|{kind:'catalog';avatarId:string}
 export type Display={owner:string;token:string;source:Extract<ExhibitSource,{kind:'scene'}>}
-export const LIMIT=8
 export const tag=()=>Math.random().toString(36).slice(2)+Date.now().toString(36)
 export const keyOf=(d:Display)=>JSON.stringify([d.owner,d.token,d.source.sign])
 const validTag=(v:unknown)=>typeof v==='string'&&/^[a-z0-9]{1,48}$/.test(v)
@@ -23,7 +22,6 @@ export type Message=
  |{kind:'wear';joined:number|null}
 export type Signal={token:string}&Message
 interface Entry{joined:number;seen:number}
-const order=(a:[string,Entry],b:[string,Entry])=>a[1].joined-b[1].joined||(a[0]<b[0]?-1:a[0]>b[0]?1:0)
 
 /** No shared read/modify/write roster. Each participant speaks for themselves.
  * Only the exhibitor can confirm the original source. A new display invalidates old messages. */
@@ -33,7 +31,9 @@ export class Meeting{
  confirmed=false
  liveUntil=0
  unavailable=false
- who:string[]=[]
+ get who(){return this.entries.keys()}
+ get count(){return this.entries.size}
+ has(id:string){return this.entries.has(id)}
  private localId=''
  private owner=''
  private token=''
@@ -50,20 +50,12 @@ export class Meeting{
   this.confirmed=ownAction&&me===d.owner
   this.liveUntil=0
   this.unavailable=false
-  this.rank()
  }
  get joined(){return this.entries.get(this.localId)?.joined??null}
- private rank(){
-  const ranked=[...this.entries].sort(order)
-  this.who=ranked.slice(0,LIMIT).map(([id])=>id)
-  // No queue. An overflow participant must click again to join when a place opens.
-  for(let i=LIMIT;i<ranked.length;i++)this.entries.delete(ranked[i][0])
- }
  toggle(now:number){
   if(this.joined!==null)this.entries.delete(this.localId)
-  else if(this.confirmed&&this.entries.size<LIMIT)this.entries.set(this.localId,{joined:now,seen:now})
+  else if(this.confirmed)this.entries.set(this.localId,{joined:now,seen:now})
   else return false
-  this.rank()
   return true
  }
  receive(sender:string,signal:Signal,stamp:number,now:number){
@@ -83,15 +75,19 @@ export class Meeting{
   if(joined!==null&&(!Number.isFinite(joined)||joined<0))return
   this.last.set(sender,stamp)
   if(joined===null)this.entries.delete(sender)
-  else this.entries.set(sender,{joined,seen:now})
-  this.rank()
+  else{
+   const entry=this.entries.get(sender)
+   if(entry){entry.joined=joined;entry.seen=now}
+   else this.entries.set(sender,{joined,seen:now})
+  }
  }
  left(user:string){
   if(user===this.owner)this.liveUntil=0
-  if(this.entries.delete(user))this.rank()
+  this.entries.delete(user)
   this.last.delete(user)
  }
  expire(now:number){
-  for(const [user,entry] of this.entries)if(user!==this.localId&&now-entry.seen>45000)this.left(user)
+  // Keep the last timestamp until departure so delayed heartbeats cannot revive expired users.
+  for(const [user,entry] of this.entries)if(user!==this.localId&&now-entry.seen>45000)this.entries.delete(user)
  }
 }

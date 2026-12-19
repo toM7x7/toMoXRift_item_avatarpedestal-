@@ -1,7 +1,7 @@
 // node --experimental-strip-types --test scripts/meeting.test.mjs
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {isDisplay,LIMIT,Meeting} from '../src/meeting.ts'
+import {isDisplay,Meeting} from '../src/meeting.ts'
 
 const d={owner:'host',token:'exhibit1',source:{kind:'scene',sign:[1,0.8,0.6,1234]}}
 const offer={token:d.token,kind:'offer',live:true}
@@ -25,9 +25,9 @@ test('only an owner offer authorizes copying and only local input dresses the lo
  m.receive('host',offer,1,1)
  assert.equal(m.confirmed,true)
  m.receive('visitor',wear(2),2,2)
- assert.deepEqual(m.who,[])
+ assert.deepEqual([...m.who],[])
  assert.equal(m.toggle(3),true)
- assert.deepEqual(m.who,['visitor'])
+ assert.deepEqual([...m.who],['visitor'])
  m.left('host')
  assert.equal(m.liveUntil,0)
  assert.equal(m.joined,3)
@@ -39,29 +39,38 @@ test('a new display and delayed messages never restore old guests',()=>{
  m.receive('a',wear(2),2,2)
  m.receive('a',wear(null),3,3)
  m.receive('a',wear(2),2,4)
- assert.deepEqual(m.who,['visitor'])
+ assert.deepEqual([...m.who],['visitor'])
  m.begin({...d,token:'newdisplay'},'visitor')
  assert.equal(m.joined,null)
  m.receive('host',offer,4,4)
  m.receive('a',wear(2),5,5)
  assert.equal(m.confirmed,false)
- assert.deepEqual(m.who,[])
+ assert.deepEqual([...m.who],[])
  m.begin({...d,token:'another'},'visitor')
  m.receive('host',offer,6,6)
  assert.equal(m.confirmed,false)
 })
-test('simultaneous joins converge in either delivery order, cap at eight, expire abandoned entries',()=>{
- const ids=['i','j','b','a','f','e','h','d','g','c']
+test('large rooms keep every wearer, even when the local visitor joins last',()=>{
+ const ids=Array.from({length:128},(_,i)=>'guest'+i)
  for(const order of [ids,[...ids].reverse()]){
   const m=guest()
   m.receive('host',offer,0,0)
   for(const id of order)m.receive(id,wear(10),20,20)
-  assert.deepEqual(m.who,[...ids].sort().slice(0,LIMIT))
-  assert.equal(m.toggle(21),false)
-  m.left('a')
-  assert.equal(m.toggle(22),true)
+  assert.deepEqual(new Set(m.who),new Set(ids))
+  assert.equal(m.toggle(21),true)
+  assert.equal(m.count,129)
+  for(const id of ids)m.receive(id,wear(10),25,25)
+  assert.equal(m.count,129)
+  m.left(ids[0])
+  m.receive(ids[1],wear(null),30,30)
+  assert.equal(m.count,127)
+  m.receive(ids[2],wear(10),15000,15000)
   m.expire(46000)
-  assert.deepEqual(m.who,['visitor'])
+  m.receive(ids[3],wear(10),21,46001)
+  assert.deepEqual(new Set(m.who),new Set(['visitor',ids[2]]))
+  assert.ok(m.toggle(46002))
+  m.expire(61000)
+  assert.equal(m.count,0)
  }
 })
 test('a matching state alone cannot grant the owner permission to answer a query',()=>{

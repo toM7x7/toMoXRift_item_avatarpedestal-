@@ -300,6 +300,9 @@ export class Puppet{
   this.root.updateMatrixWorld(true)
   for(const s of this.skeletons)s.update()
  }
+ shadows(enabled:boolean){
+  for(let i=0;i<this.meshes.length;i++)this.meshes[i].castShadow=enabled&&this.look.parts[i].cast
+ }
  enter(scene:Scene){if(this.root.parent!==scene)scene.add(this.root)}
  leave(){this.root.removeFromParent()}
  dispose(){this.leave();for(const s of this.skeletons)s.dispose();for(const x of this.lines)x.dispose()}

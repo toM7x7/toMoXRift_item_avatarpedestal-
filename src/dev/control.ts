@@ -17,7 +17,7 @@ export function connectLab(scene:Scene,id:string,e:Exhibit,room:Room){
  hooks.stages.set(id,e.stage)
  hooks.state=()=>({
   up:{who:e.display?.owner??null},
-  worn:{who:e.meeting.who},confirmed:e.meeting.confirmed,
+  worn:{who:[...e.meeting.who]},confirmed:e.meeting.confirmed,
  })
  hooks.put=(next,wearers)=>{
   if(next){

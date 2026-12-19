@@ -19,12 +19,16 @@ class PuppetBody implements WornBody{
  private from:AvatarReading['rig']|null=null
  private keys=new Map<string,{bone:Bone;undo:Quaternion}>()
  private torso:{bone:Bone;undo:Quaternion}[]=[]
+ private solvedAt=-Infinity
+ private lift=0
+ private far=false
  readonly measured={heading:0,scale:1,own:false}
  constructor(private scene:Scene,readonly puppet:Puppet){}
  /** how a bone has turned from its rest in the world = its rotation now, times this */
  private read(r:AvatarReading){
   if(this.from===r.rig)return
   this.from=r.rig
+  this.solvedAt=-Infinity
   const {keys,torso}=keyBones(r.rig,r.info),face=new Quaternion().setFromAxisAngle(Y,restYaw(r.rig))
   const entry=(bone:Bone)=>({bone,undo:r.rig.restRotations.get(bone)!.clone().invert().multiply(face)})
   this.keys.clear()
@@ -46,6 +50,17 @@ class PuppetBody implements WornBody{
  pose(r:AvatarReading,w:Wearer){
   this.read(r)
   const u=this.puppet,size=u.look.size,n=this.torso.length
+  // Keep placement and heading responsive. Only sample distant limb poses less often.
+  const distance2=!w.isLocal&&r.camera?v.setFromMatrixPosition(r.camera.matrixWorld).distanceToSquared(w.feet):0
+  const far=distance2>100
+  if(far!==this.far){this.far=far;u.shadows(!far)}
+  const now=performance.now()
+  if(far&&now-this.solvedAt<(distance2>400?100:50)){
+   u.place(u.stand(this.shared,w.feet,r.heading,size,this.lift))
+   u.enter(this.scene)
+   return
+  }
+  this.solvedAt=now
   // the pelvis, in the new body's own space: as far from the feet as the wearer's, for its longer or shorter legs
   const legs=u.info.hipHeight/Math.max(0.05,r.hipRest)
   r.pos('hips',hips).sub(w.feet).applyQuaternion(q.setFromAxisAngle(Y,restYaw(u.rig)-r.heading)).multiplyScalar(legs)
@@ -53,7 +68,8 @@ class PuppetBody implements WornBody{
   u.solve(r.heading,(k,out)=>this.turn(this.keys.get(k),out),(i,m,out)=>n>0&&this.turn(this.torso[m>1?Math.round(i*(n-1)/(m-1)):n-1],out),hips)
   // a little under the floor is a small avatar's bent knees, not a place: on longer legs it would grow into a real sinking
   const low=Math.min(r.pos('leftFoot',v).y,r.pos('rightFoot',p).y)-w.feet.y-r.ankleRest,lift=low<0?Math.min(0,low+0.15*r.legLength):low
-  u.stand(this.shared,w.feet,r.heading,size,lift*legs*size)
+  this.lift=lift*legs*size
+  u.stand(this.shared,w.feet,r.heading,size,this.lift)
   // the platform's camera mode keeps saying first person while the photo camera is away from the head
   let own=w.isLocal&&w.firstPerson
   r.pos('head',head)
