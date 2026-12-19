@@ -1,0 +1,16 @@
+{
+  "source": "gorilla-morph-system",
+  "item": "avatar-pedestal",
+  "kitHead": "da2a3e1e28d42d577fb33ed2d9931c92e2e91fb0",
+  "kitModified": false,
+  "syncedAt": "2026-12-19T00:24:02.748Z",
+  "files": {
+    "henshin/reader.ts": "d25cf32243fdc318911c3776f5e0e21cd6a5251541ba51ed3687bef979c02108",
+    "henshin/abilities.ts": "c61b01d039b99e49e5e325f64570692c9c208509699475b1bc81e1166467755b",
+    "canon.ts": "2cae9fe75564d4f538e97bb2673cfe4b5357b7344c20581908d825d0954ba7a2",
+    "keep.ts": "bbd4e7806a30630602b65df96d73e02cc5b632a273542c948cce9154f5238f9f",
+    "look.ts": "49ad7f272088a88b7cc5448ff88b5395e9587b53eb88d824767a2a7e143d41ef",
+    "stage.ts": "289c85e6ac2a28b2bbec04addaccfcc2ef08f65b41ba9a718eec4add2ce62cee",
+    "wear.ts": "30c9734b42379fca090435edc61e03622dd1d622f288b66960380cc1ec45c738"
+  }
+}

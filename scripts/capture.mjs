@@ -88,7 +88,7 @@ const angle=(a,b)=>Math.acos(Math.max(-1,Math.min(1,a[0]*b[0]+a[1]*b[1]+a[2]*b[2
  const p=await open('lab&a=female004_20250310221401.vrm&me=yoshida.vrm&b=toMo001.vrm')
  await ev(p,()=>__ped.hook.put({who:'user-a',name:'Aさん',open:false,sign:null}));await wait(p,900)
  check('remote owner: the look is up',await ev(p,()=>!!__ped.stage().look),await ev(p,()=>__ped.stage().why))
- check('remote owner: texts',[await ev(p,()=>__ped.text(':stand')),await ev(p,()=>__ped.text(':step')),await ev(p,()=>__ped.text(':lock'))].join()==='Aさん さんの姿,飾った人だけが変われます,',await ev(p,()=>[__ped.text(':stand'),__ped.text(':step'),__ped.text(':lock')]))
+ check('remote owner: texts',[await ev(p,()=>__ped.text(':stand')),await ev(p,()=>__ped.text(':step')),await ev(p,()=>__ped.text(':lock'))].join()==='user-aさんの展示,飾った人だけが変われます,',await ev(p,()=>[__ped.text(':stand'),__ped.text(':step'),__ped.text(':lock')]))
  await ev(p,()=>__ped.click(':step'));await wait(p,300)
  check('remote owner: I cannot take it while locked',await ev(p,()=>__ped.hook.state().worn.who.length)===0)
  await ev(p,()=>__ped.hook.put({open:true}));await wait(p,300);await ev(p,()=>__ped.click(':step'));await wait(p,600);await shot(p,'remote-open')
@@ -96,7 +96,7 @@ const angle=(a,b)=>Math.acos(Math.max(-1,Math.min(1,a[0]*b[0]+a[1]*b[1]+a[2]*b[2
  await ev(p,()=>__ped.hook.put({open:false}));await wait(p,300)
  check('remote owner: locked again, I am let go',await ev(p,()=>__ped.stage().worn.size)===0)
  // a late arrival: the state says one body, the owner wears another
- await ev(p,()=>__ped.hook.put({who:'user-a',name:'Aさん',open:true,sign:[0.2,0.1,0.1]},[]));await wait(p,1200);await shot(p,'late-changed')
+ await ev(p,()=>__ped.hook.put({who:'user-a',open:true,sign:[0.2,0.1,0.1,100]},[]));await wait(p,1200);await shot(p,'late-changed')
  check('late: another avatar now, nothing shown',await ev(p,()=>!__ped.stage().look&&__ped.text(':stand').includes('着替えた')),await ev(p,()=>__ped.text(':stand')))
  // the same bones in other clothes: the skin has another number of points
  const sign=await ev(p,async()=>{__ped.hook.put({who:'user-a',name:'Aさん',open:true,sign:null},[]);await new Promise(r=>setTimeout(r,1200));return __ped.stage().look.sign})
@@ -106,6 +106,8 @@ const angle=(a,b)=>Math.acos(Math.max(-1,Math.min(1,a[0]*b[0]+a[1]*b[1]+a[2]*b[2
  await ev(p,g=>__ped.hook.put({who:'user-a',name:'Aさん',open:true,sign:g},[]),sign);await wait(p,1200)
  check('late: the very same avatar is shown',await ev(p,()=>!!__ped.stage().look))
  await ev(p,()=>__ped.hook.put({who:'user-a',name:'Aさん',open:true,sign:null},['user-me','user-b']));await wait(p,1200)
+ check('a remote event cannot dress me',await ev(p,()=>!__ped.stage().worn.has('user-me')&&__ped.stage().worn.has('user-b')))
+ await ev(p,()=>__ped.click(':figure'));await wait(p)
  await ev(p,()=>__ped.leave('user-b'));await p.waitForTimeout(16500)
  check('a wearer left: let go',(await ev(p,()=>__ped.hook.state().worn.who)).join()==='user-me',await ev(p,()=>__ped.hook.state().worn.who))
  // the owner leaves: the look stays up, and I can still take it; anybody may clear the stand
@@ -138,3 +140,4 @@ const angle=(a,b)=>Math.acos(Math.max(-1,Math.min(1,a[0]*b[0]+a[1]*b[1]+a[2]*b[2
 check('no errors or warnings',errors.length===0,[...new Set(errors)].slice(0,5))
 await browser.close()
 console.log(bad?`${bad} FAILED`:'ALL PASS')
+process.exitCode=bad?1:0

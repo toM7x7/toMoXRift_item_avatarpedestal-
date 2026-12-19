@@ -36,6 +36,7 @@ export default defineConfig(({mode})=>({
  ],
  resolve:{dedupe:['react','react-dom','three','@react-three/fiber','@react-three/drei','@react-three/rapier','@xrift/world-components']},
  build:{target:'esnext',minify:false,assetsDir:'',...(mode==='item'?{rollupOptions:{input:'./src/item-entry.ts'}}:{})},
- server:{fs:{allow:['../..']}},
+ // Allow the local test models, without serving unrelated projects, .xrift or test captures.
+ server:{fs:{allow:['index.html','src','dev-assets','public','node_modules','../../lab/xrift-avatar-pose-control/vrm']}},
  define:{global:'globalThis'},
 }))

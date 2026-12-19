@@ -4,22 +4,27 @@ import {ItemProvider,XRiftProvider,type ItemPlacer,type PlayerMovement,type User
 import {DevEnvironment} from '@xrift/world-components/dev'
 import {useEffect,useMemo,useState,useSyncExternalStore} from 'react'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import mannequinUrl from '../dev-assets/mannequin.glb?url'
 import {createRoot} from 'react-dom/client'
 import * as THREE from 'three'
 import {Item} from './Item'
 import type {Stage} from './stage'
 import {bone,HostAvatar,makePerson,type Person} from './dev/person'
+import {joinRoom} from './dev/room'
 
 // (no query)  walk round the empty stand in the official DevEnvironment
 // ?lab        three avatars from this machine (?me= ?a= ?b= file names in the pose lab's vrm folder) and a fixed
 //             camera, driven from window.__ped (scripts/capture.mjs)
 // ?lab&preview  the placement preview
 // ?lab&thumb    a wooden figure on the stand, for the marketplace picture (no real avatar in it)
+// ?lab&room=name&as=user-me (or user-a, user-b) one local tab per user, see scripts/meeting.mjs
 const params=new URLSearchParams(location.search)
+const roomName=params.has('lab')?params.get('room'):null
+const localId=roomName?params.get('as')??'user-me':'user-me'
 const VRM='D:/personal_dev/XRift/lab/xrift-avatar-pose-control/vrm/'
 const file=(k:string,d:string)=>VRM+(params.get(k)??d)
-const ME:ItemPlacer={id:'user-me',displayName:'me',avatarUrl:null,isLocalUser:true}
+const ME:ItemPlacer={id:'user-me',displayName:'me',avatarUrl:null,isLocalUser:localId==='user-me'}
 const hook={stages:new Map<string,Stage>()} as {stages:Map<string,Stage>;put?:(up:object|null,worn?:string[])=>void;state?:()=>{up:unknown;worn:unknown}}
 ;(globalThis as {__pedestalDev?:unknown}).__pedestalDev=hook
 
@@ -31,6 +36,10 @@ const people:Person[]=[
 let here=people.slice(),listeners=new Set<()=>void>(),built=0
 const changed=()=>{here=here.slice();for(const l of listeners)l()}
 const of=(id:string)=>people.find(p=>p.id===id)!
+if(!of(localId))throw new Error('Choose as=user-me, user-a or user-b')
+const room=roomName?joinRoom(roomName,localId,ids=>{here=people.filter(p=>ids.has(p.id));changed()}):null
+const subscribe=(l:()=>void)=>{listeners.add(l);return ()=>{listeners.delete(l)}}
+const noSubscription=()=>()=>{}
 const clock={frozen:false,ms:Date.now()}
 const nowMs=()=>clock.frozen?clock.ms:Date.now()
 const move=(p:Person):PlayerMovement=>({position:p.at,direction:{x:0,z:0},horizontalSpeed:0,verticalSpeed:0,rotation:{yaw:p.yaw,pitch:0},isGrounded:true,isJumping:false})
@@ -46,13 +55,39 @@ function Scenery({solid=false}){
  </>
 }
 
-const thumb=params.has('thumb')
+const thumb=params.has('thumb'),groupShot=thumb&&params.has('group')
 function Figure(){
  const [o,set]=useState<THREE.Object3D|null>(null)
  useEffect(()=>{new GLTFLoader().loadAsync(mannequinUrl).then(g=>{g.scene.name='thumb-figure';set(g.scene)})},[])
- return o?<primitive object={o} position={[0,0,-7]}/>:null
+ const guests=useMemo(()=>o&&groupShot?['user-a','user-b'].map((id,i)=>{
+  const avatar=clone(o)
+  avatar.name='wooden-guest'
+  const yaw=i===0?0.53:-0.53
+  of(id).at.set(i===0?-1.08:1.08,0,0.23)
+  return <group key={id} position={of(id).at} rotation={[0,yaw,0]}>
+   <group userData={{id:'remote-player-'+id,onInteract(){}}}/>
+   <primitive object={avatar}/>
+  </group>
+ }):null,[o])
+ return o?<><primitive object={o} position={[0,0,-7]}/>{guests}</>:null
 }
 if(thumb)of('user-me').at.set(0,0,-7)
+
+/** A small, dark studio illuminated from both sides. Only the wooden mannequin is loaded here. */
+function Studio(){
+ return <>
+  <color attach="background" args={['#102432']}/>
+  <hemisphereLight args={['#e8f6ff','#ad8258',1.15]}/>
+  <directionalLight position={[3,4,3]} color="#ffedcf" intensity={2.25} castShadow shadow-mapSize-width={2048} shadow-mapSize-height={2048} shadow-bias={-0.0003} shadow-normalBias={0.008}/>
+  <directionalLight position={[-3,2,-2]} color="#99e9ff" intensity={3.2}/>
+  <pointLight position={[0,1.6,-1.25]} color="#46cfed" intensity={4} distance={5}/>
+  <mesh position={[0,-0.05,0]} receiveShadow><boxGeometry args={[30,0.1,30]}/><meshStandardMaterial color="#254254" roughness={0.7}/></mesh>
+  <mesh position={[0,3,-3]}><planeGeometry args={[30,6]}/><meshStandardMaterial color="#183548"/></mesh>
+  {[-3.1,-3, -1.01,-0.95,0.95,1.01,3,3.1].map(i=><mesh key={i} position={[i,3,-2.95]}>
+   <boxGeometry args={[0.015,6,0.04]}/><meshStandardMaterial color="#bb9259" metalness={0.35}/>
+  </mesh>)}
+ </>
+}
 
 function Driver(){
  const scene=useThree(s=>s.scene),gl=useThree(s=>s.gl)
@@ -61,7 +96,7 @@ function Driver(){
   c.layers.enable(0)
   if(cam.first&&!cam.selfie){c.layers.enable(9);c.layers.disable(10)}else{c.layers.enable(10);c.layers.disable(9)}
   if(cam.first&&!cam.selfie){
-   const me=of('user-me'),h=bone(me,'head')
+   const me=of(localId),h=bone(me,'head')
    if(h){h.updateWorldMatrix(true,false);h.getWorldPosition(c.position);c.position.y=me.at.y+me.eye;c.position.x-=Math.sin(me.yaw)*0.06;c.position.z-=Math.cos(me.yaw)*0.06}
    c.lookAt(cam.t)
   }else{c.position.copy(cam.p);c.lookAt(cam.t)}
@@ -71,6 +106,7 @@ function Driver(){
  useMemo(()=>{
   const api={
    hook,people,scene,gl,THREE,stage:()=>[...hook.stages.values()][0]??null,
+   localId,members:()=>here.map(p=>p.id),disconnect:()=>room?.close(),
    ready:()=>(thumb?!!scene.getObjectByName('thumb-figure'):here.every(p=>p.vrm))&&hook.stages.size>0,
    view(p:number[],t:number[],first=false,selfie=false){cam.p.fromArray(p);cam.t.fromArray(t);cam.first=first;cam.selfie=selfie},
    person(id:string,o:{at?:number[];yaw?:number;motion?:Person['motion'];blink?:number;file?:string}){const p=of(id);if(o.at)p.at.fromArray(o.at);if(o.yaw!==undefined)p.yaw=o.yaw;if(o.motion)p.motion=o.motion;if(o.blink!==undefined)p.blink=o.blink;if(o.file){p.file=VRM+o.file;p.vrm=null;changed()}},
@@ -94,31 +130,35 @@ function Driver(){
 }
 /** the item, built anew whenever the lab says so (as when the platform redraws it) */
 function Rebuilt(){
- const n=useSyncExternalStore(l=>{listeners.add(l);return()=>{listeners.delete(l)}},()=>built)
+ const n=useSyncExternalStore(subscribe,()=>built)
  return <ItemProvider key={n} id="ped-lab" placedBy={ME}><Item/></ItemProvider>
 }
 function Crowd(){
- const now=useSyncExternalStore(l=>{listeners.add(l);return()=>{listeners.delete(l)}},()=>here)
- return <>{now.map(p=><HostAvatar key={p.id} p={p} file={p.file} local={p.id==='user-me'} now={()=>nowMs()/1000}/>)}</>
+ const now=useSyncExternalStore(subscribe,()=>here)
+ return <>{now.map(p=><HostAvatar key={p.id} p={p} file={p.file} local={p.id===localId} now={()=>nowMs()/1000}/>)}</>
 }
 
 function Lab(){
+ const instanceState=useSyncExternalStore(room?.subscribe??noSubscription,()=>room?.snapshot())
+ const roster=useSyncExternalStore(subscribe,()=>here)
  const users=useMemo<UsersContextValue>(()=>({
-  localUser:{id:'user-me',displayName:'わたし',avatarUrl:null,isGuest:false},
-  get remoteUsers(){return here.filter(p=>p.id!=='user-me').map(p=>({id:p.id,displayName:p.id,avatarUrl:null,isGuest:false}))},
-  getMovement:(id:string)=>{const p=here.find(x=>x.id===id);return p&&id!=='user-me'?move(p):undefined},
-  getLocalMovement:()=>move(of('user-me')),
+  localUser:{id:localId,displayName:room?localId:'わたし',avatarUrl:null,isGuest:false},
+  remoteUsers:roster.filter(p=>p.id!==localId).map(p=>({id:p.id,displayName:p.id,avatarUrl:null,isGuest:false})),
+  getMovement:(id:string)=>{const p=here.find(x=>x.id===id);return p&&id!==localId?move(p):undefined},
+  getLocalMovement:()=>move(of(localId)),
   getAvatarHeight:(id:string)=>({height:of(id).eye+0.12,eyeHeight:of(id).eye}),
-  getLocalAvatarHeight:()=>({height:of('user-me').eye+0.12,eyeHeight:of('user-me').eye}),
- }) as UsersContextValue,[])
+  getLocalAvatarHeight:()=>({height:of(localId).eye+0.12,eyeHeight:of(localId).eye}),
+ }),[roster])
  const view=()=>cam.first?'first-person' as const:'third-person' as const
  const viewpoint=useMemo(()=>({get viewpoint(){return view()},getViewpoint:view}),[])
  const serverClock=useMemo(()=>({now:nowMs,uncertainty:10,synced:true,trustworthy:true,timeJumpCount:0,lastTimeJumpMs:0}),[])
  return(
-  <XRiftProvider baseUrl="/" usersImplementation={users} serverClockImplementation={serverClock} viewpointImplementation={viewpoint} placementMode={params.has('preview')?'preview':'placed'}>
+  <XRiftProvider baseUrl="/" usersImplementation={users} serverClockImplementation={serverClock} viewpointImplementation={viewpoint}
+   instanceStateImplementation={instanceState} instanceEventImplementation={room?.eventImplementation}
+   placementMode={params.has('preview')?'preview':'placed'}>
    <div style={{width:'100vw',height:'100vh'}}>
     <Canvas shadows camera={{fov:40,near:0.03,far:100}} gl={{preserveDrawingBuffer:true}}>
-     <Physics><Driver/><Scenery/>{thumb?<Figure/>:!params.has('preview')&&<Crowd/>}<Rebuilt/></Physics>
+     <Physics><Driver/>{thumb?<><Studio/><Figure/></>:<><Scenery/>{!params.has('preview')&&<Crowd/>}</>}<Rebuilt/></Physics>
     </Canvas>
    </div>
   </XRiftProvider>

@@ -7,7 +7,10 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5464 --strictPort",
     "typecheck": "tsc --noEmit",
-    "build": "npm run typecheck && vite build --mode item"
+    "build": "npm run typecheck && vite build --mode item && npm run check:dist",
+    "check:dist": "node scripts/check-dist.mjs",
+    "test": "node --experimental-strip-types --test scripts/meeting.test.mjs",
+    "test:lab": "node scripts/reader.mjs && node scripts/meeting.mjs && node scripts/capture.mjs"
   },
   "dependencies": {
     "@pmndrs/uikit": "^1.0.64",
