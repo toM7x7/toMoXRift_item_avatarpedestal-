@@ -51,7 +51,7 @@ try{
   }
   await page.waitForTimeout(900)
   assert.ok(models.length&&models.every(url=>url.includes('/mannequin.glb')),'only the mannequin may be in a public capture')
-  const path=group?join(root,'output','meeting.png'):join(root,'public','thumbnail.png')
+  const path=group?join(root,'output','meeting.png'):join(root,'output','mannequin.png')
   await page.screenshot({path})
   console.log('PASS',path)
   await page.close()
