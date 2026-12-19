@@ -18,12 +18,10 @@ try{
   await page.waitForFunction(()=>window.__ped?.ready())
   await page.evaluate(group=>{
    __ped.time(1234)
-   __ped.view(group?[0,1.68,4.42]:[2.12,1.87,3.72],[0,0.725,0.14])
+   __ped.view(group?[0,1.68,4.05]:[1.77,1.68,3.18],[0,0.93,0])
    __ped.click(':stand')
   },group)
-  await page.waitForFunction(()=>__ped.stage().shown&&__ped.text(':lock'))
-  await page.evaluate(()=>__ped.click(':lock'))
-  await page.waitForFunction(()=>__ped.hook.state().up.open)
+  await page.waitForFunction(()=>__ped.stage().shown&&__ped.text(':figure')==='この姿になる')
   if(group){
    await page.evaluate(()=>__ped.hook.put(null,['user-a','user-b']))
    await page.waitForFunction(()=>__ped.stage().worn.size===2&&[...__ped.stage().worn.values()].every(w=>w.status==='worn'))

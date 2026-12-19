@@ -40,19 +40,19 @@ async function wearing(pages,ids){
   return worn?.size===ids.length&&ids.every(id=>worn.get(id)?.status==='worn')
  },ids)))
 }
-async function exhibition(pages,open){
- await Promise.all(pages.map(p=>p.waitForFunction(open=>
-  !!__ped.stage()?.shown&&__ped.hook.state?.().up.open===open&&__ped.text(':figure')!==null,open)))
+async function exhibition(pages){
+ await Promise.all(pages.map(p=>p.waitForFunction(()=>
+  !!__ped.stage()?.shown&&__ped.hook.state?.().confirmed&&__ped.text(':figure')!==null)))
 }
-async function rayClick(p){
- // Cast towards the hips actually drawn on the stand, then walk up from the nearest
+async function rayClick(p,bone='hips'){
+ // Cast towards a bone actually drawn on the stand, then walk up from the nearest
  // layer-11 hit. Do not select the hit by name before raycasting, or an obstruction goes unnoticed.
- const result=await p.evaluate(()=>{
+ const result=await p.evaluate(bone=>{
   const {THREE,scene}=__ped
-  const hips=__ped.shownBone('hips')
-  if(!hips)return 'no hips'
+  const target=__ped.shownBone(bone)
+  if(!target)return 'no '+bone
   const from=new THREE.Vector3(0,1.45,2)
-  const dir=new THREE.Vector3(...hips).sub(from).normalize()
+  const dir=new THREE.Vector3(...target).sub(from).normalize()
   const ray=new THREE.Raycaster(from,dir,0,4)
   ray.layers.set(11)
   const hit=ray.intersectObjects(scene.children,true)[0]
@@ -64,7 +64,7 @@ async function rayClick(p){
    return d.id
   }
   return 'no interactable'
- })
+ },bone)
  assert.match(result,/:figure$/)
 }
 
@@ -73,35 +73,37 @@ try{
  const pair=[me,a]
  await present(pair,[ME,A])
  await click(me,':stand')
- await exhibition(pair,false)
- assert.equal(await a.evaluate(()=>__ped.text(':lock')),null)
- await a.evaluate(()=>{__ped.click(':figure');__ped.click(':step')})
- await a.waitForTimeout(300)
+ await exhibition(pair)
+ for(const p of pair){
+  assert.deepEqual(await p.evaluate(()=>[__ped.text(':figure'),__ped.text(':lock'),__ped.text(':step')]),['この姿になる',null,null])
+ }
+ await click(a,':stand')
  await wearing(pair,[])
- pass('owner alone controls the lock, guests cannot wear a locked look')
-
- await click(me,':lock')
- await exhibition(pair,true)
- await Promise.all(pair.map(rayClick))
+ pass('immediate guest access, no lock or mat, base cannot dress a visitor')
+ await Promise.all([rayClick(me,'head'),rayClick(a)])
  await wearing(pair,[ME,A])
  pass('two concurrent layer-11 figure hits produce both wearers on both screens')
 
  const b=await open(B),all=[me,a,b]
  await present(all,[ME,A,B])
- await exhibition(all,true)
+ await exhibition(all)
  await wearing(all,[ME,A])
  pass('late arrival sees the exhibition and both wearers, remains unchanged')
- await click(me,':step')
+ await rayClick(me)
  await wearing(all,[A])
- await click(me,':lock')
- await exhibition(all,false)
+ await rayClick(a,'head')
  await wearing(all,[])
- await click(me,':lock')
- await exhibition(all,true)
+ pass('each wearer clicks the displayed avatar again to return')
+ await rayClick(a)
+ await wearing(all,[A])
+ await click(me,':stand')
  await wearing(all,[])
- pass('step returns the wearer, locking releases guests, reopening does not reapply')
-
- await Promise.all([rayClick(a),click(b,':step')])
+ await Promise.all(all.map(p=>p.waitForFunction(()=>!__ped.stage().shown&&!__ped.text(':figure'))))
+ await click(me,':stand')
+ await exhibition(all)
+ await wearing(all,[])
+ pass('clearing the display releases everyone, a new display starts empty')
+ await Promise.all([rayClick(a),rayClick(b,'head')])
  await wearing(all,[A,B])
  pass('two guests wear the same look on all three screens')
  await b.evaluate(()=>__ped.disconnect())
@@ -131,7 +133,7 @@ try{
  await me.close()
  await present([a],[A])
  await a.waitForFunction(()=>__ped.text(':stand')?.includes('退室中'))
- await exhibition([a],true)
+ await exhibition([a])
  await wearing([a],[A])
  pass('after owner departure the existing guest retains the display and outfit')
  await b.evaluate(()=>__ped.disconnect())

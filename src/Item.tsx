@@ -4,22 +4,22 @@ import {Html} from '@react-three/drei'
 import {Interactable,useInstanceEvent,useInstanceState,useItem,usePlacementState,useServerClock,useUsers,useViewpoint} from '@xrift/world-components'
 import type {Group} from 'three'
 import {createAbilityInput,type Ability,type AbilityInput} from './henshin/abilities'
-import {Padlock,Pedestal,Step,TOP,useFurniture,type Furniture} from './furniture'
+import {Pedestal,TOP,useFurniture,type Furniture} from './furniture'
 import {Exhibit,type Room} from './exhibit'
-import {isDisplay,LIMIT,open,type Display,type Signal} from './meeting'
+import {isDisplay,LIMIT,type Display,type Signal} from './meeting'
 import {connectLab} from './dev/control'
 import * as W from './words'
 
 export interface ItemProps{position?:[number,number,number];scale?:number}
 const LEAVE:Ability[]=[{id:'leave',label:W.LEAVE,keys:['KeyB'],xr:{hand:'left',button:4,name:'X'}}]
-const empty={height:0,wearing:false,unreadable:false,allowed:false,away:false,failed:false,changed:false,owner:false,count:0}
+const empty={height:0,wearing:false,unreadable:false,away:false,failed:false,changed:false,count:0}
 
 export function Item({position,scale=1}:ItemProps){
  const {id}=useItem()
  const preview=usePlacementState().mode==='preview'
  const kit=useFurniture()
  return <group position={position} scale={scale}>
-  {preview?<><Pedestal kit={kit}/><Step kit={kit}/></>:<Placed key={id} id={id} kit={kit}/>}
+  {preview?<Pedestal kit={kit}/>:<Placed key={id} id={id} kit={kit}/>}
  </group>
 }
 
@@ -29,9 +29,9 @@ function Placed({id,kit}:{id:string;kit:Furniture}){
  const scene=useThree(s=>s.scene)
  const top=useRef<Group>(null)
  const ref=useRef<Exhibit|null>(null)
- const [state,publish]=useInstanceState<Display|null>(`avatar-pedestal:${id}:display:v2`,null)
+ const [state,publish]=useInstanceState<Display|null>(`avatar-pedestal:${id}:display:v3`,null)
  const display=isDisplay(state)?state:null
- const emit=useInstanceEvent<Signal>(`avatar-pedestal:${id}:events:v2`,({payload,senderId,timestamp})=>{
+ const emit=useInstanceEvent<Signal>(`avatar-pedestal:${id}:events:v3`,({payload,senderId,timestamp})=>{
   ref.current?.receive(senderId,payload,timestamp)
  })
  useInstanceEvent('user-left',({userId})=>ref.current?.departed(userId))
@@ -60,46 +60,38 @@ function Placed({id,kit}:{id:string;kit:Furniture}){
   input.current?.pollXR(gl.xr.isPresenting?gl.xr.getSession():null)
   e.frame(getViewpoint()==='first-person')
   const s=e.stage,m=e.meeting
-  const height=s.look?Math.max(0.28,Math.min(4,s.look.eye*1.12)):0
-  const wearing=!!s.look&&m.joined!==null&&m.allowed
+  const puppet=s.shown
+  const height=puppet?Math.max(0.28,(puppet.info.hipHeight+puppet.info.restHeadLocal.y+0.23*puppet.info.legLength)*puppet.look.size):0
+  const wearing=!!s.look&&m.joined!==null&&m.confirmed
   const unreadable=!!me&&s.worn.get(me)?.status==='unreadable'
   const changed=!s.look&&(m.unavailable||s.why==='another avatar now')
-  const allowed=!!s.look&&m.allowed,count=m.who.length
+  const count=m.who.length
   if(view.height!==height||view.away!==e.away||view.wearing!==wearing||view.unreadable!==unreadable||
-     view.changed!==changed||view.allowed!==allowed||view.failed!==e.failed||view.owner!==m.localOwner||view.count!==count)
-   setView({height,away:e.away,wearing,unreadable,changed,allowed,failed:e.failed,owner:m.localOwner,count})
+     view.changed!==changed||view.failed!==e.failed||view.count!==count)
+   setView({height,away:e.away,wearing,unreadable,changed,failed:e.failed,count})
   const k=1-Math.exp(-8*dt)
   kit.glow.emissiveIntensity+=((height?1.45:0.32)-kit.glow.emissiveIntensity)*k
-  kit.stepGlow.emissiveIntensity+=((wearing?2.2:allowed&&count<LIMIT?1.4:0.08)-kit.stepGlow.emissiveIntensity)*k
  })
  const mine=!!me&&display?.owner===me
  const name=users.remoteUsers.find(u=>u.id===display?.owner)?.displayName??''
- const unlocked=!!display&&open(display)
  useLayoutEffect(()=>{
-  kit.glow.emissive.set(unlocked&&view.allowed?'#54eed4':'#ffd295')
-  kit.stepGlow.emissive.set(view.wearing?'#b1dcff':unlocked?'#54eed4':'#ffd295')
- },[kit,unlocked,view.allowed,view.wearing])
+  kit.glow.emissive.set(view.wearing?'#b1dcff':view.height?'#54eed4':'#ffd295')
+ },[kit,view.height,view.wearing])
  const standText=!display?(view.failed?W.CANNOT_PUT:W.PUT):mine?W.TAKE_DOWN:
-  view.away?(view.height?W.AWAY_SHOWN:W.AWAY_HIDDEN):view.changed?W.CHANGED:W.of(name)
- const action=view.wearing?(view.unreadable?W.CANNOT_WEAR:W.UNWEAR):!display?W.EMPTY_STEP:
-  !view.height?(view.away?W.AWAY_STEP:view.changed?W.CHANGED:W.WAITING):
-  !view.allowed?W.LOCKED_STEP:view.count>=LIMIT?W.FULL:W.WEAR
+  view.away?(view.height?W.AWAY_SHOWN:W.AWAY_HIDDEN):view.changed?W.CHANGED:!view.height?W.WAITING:W.of(name)
+ const action=view.wearing?(view.unreadable?W.CANNOT_WEAR:W.UNWEAR):view.count>=LIMIT?W.FULL:W.WEAR
  const toggle=()=>ref.current?.toggle()
  return <>
   <group ref={top} position={[0,TOP,0]}/>
   <Interactable id={`${id}:stand`} onInteract={()=>ref.current?.stand()} interactionText={standText} enabled={!!me}>
    <Pedestal kit={kit} count={view.count}/>
   </Interactable>
-  <Interactable id={`${id}:step`} onInteract={toggle} interactionText={action} enabled={!!me}><Step kit={kit}/></Interactable>
   {/* The actual puppet exists only at render time. A cheap permanent hit volume covers the head and torso. */}
   {view.height>0&&<Interactable id={`${id}:figure`} onInteract={toggle} interactionText={action} enabled={!!me}>
-   <mesh position={[0,TOP+view.height*0.54,0]} scale={[Math.min(0.48,view.height*0.22),view.height*0.95,Math.min(0.32,view.height*0.16)]}>
+   <mesh position={[0,TOP+view.height*0.51,0]} scale={[Math.min(0.48,view.height*0.22),view.height*0.99,Math.min(0.32,view.height*0.16)]}>
     <cylinderGeometry args={[0.95,1,1,12]}/>
     <meshBasicMaterial visible={false}/>
    </mesh>
-  </Interactable>}
-  {mine&&view.owner&&<Interactable id={`${id}:lock`} onInteract={()=>ref.current?.lock()} interactionText={unlocked?W.DISALLOW:W.ALLOW}>
-   <Padlock kit={kit} open={unlocked}/>
   </Interactable>}
   {view.wearing&&<LeaveHint/>}
  </>

@@ -4,7 +4,7 @@ import {clearLook,keep,kept,unmounted} from './keep'
 import type {Look} from './look'
 import type {Wearer} from './henshin/reader'
 import {Stage,takeLook} from './stage'
-import {CLOSED,keyOf,Meeting,open,tag,type Display,type Message,type Signal} from './meeting'
+import {keyOf,Meeting,tag,type Display,type Message,type Signal} from './meeting'
 
 // If the host remounts the item, only the same scene's exact cached look carries its permissions.
 const sessions=new WeakMap<Look,Meeting>()
@@ -32,7 +32,7 @@ export class Exhibit {
  private get me(){return this.room.users.localUser?.id??''}
  private send(data:Message){
   const d=this.display
-  if(d)this.room.emit({...data,token:d.token,round:d.round})
+  if(d)this.room.emit({...data,token:d.token})
  }
 
  bind(d:Display|null,ownAction=false){
@@ -81,14 +81,9 @@ export class Exhibit {
   const r=takeLook(this.scene,person,null)
   this.failed=!r.ok
   if(!r.ok){console.warn('[avatar-pedestal] cannot display this avatar',r.why);return}
-  const next:Display={owner:this.me,source:{kind:'scene',sign:r.look.sign},round:CLOSED,token:tag()}
+  const next:Display={owner:this.me,source:{kind:'scene',sign:r.look.sign},token:tag()}
   keep(this.scene,this.id,keyOf(next),r.look)
   this.commit(next)
- }
- lock(){
-  const d=this.display
-  if(d?.owner!==this.me||!this.meeting.localOwner||!this.stage.look)return
-  this.commit({...d,round:open(d)?CLOSED:tag()})
  }
  toggle(){
   if(!this.me||!this.stage.look||!this.display)return
@@ -99,7 +94,7 @@ export class Exhibit {
  private report(){
   const d=this.display,m=this.meeting
   if(!d)return
-  if(m.localOwner&&m.confirmed&&d.owner===this.me&&this.stage.look)
+  if(m.confirmed&&d.owner===this.me&&this.stage.look)
    this.send({kind:'offer',live:this.stage.look.sourcePresent(this.scene)})
   if(m.joined!==null)this.send({kind:'wear',joined:m.joined})
  }
@@ -164,7 +159,6 @@ export class Exhibit {
   }
   this.people.length=0
   if(s.look&&m.confirmed)for(const id of m.who){
-   if(!open(d)&&id!==d.owner)continue
    const p=this.person(id)
    if(!p)continue
    p.firstPerson=p.isLocal&&firstPerson
