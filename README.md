@@ -83,5 +83,6 @@ node scripts/thumbnail.mjs
 |---|---|---|
 | 1 | e6a084f21bad | 飾る・変わる・錠前（2026-12-18） |
 | 2 | 433ed592e6ec | 展示の固定と退室後の保持（2026-12-19） |
+| 3 | 1ae3b4ff45f4 | アバターペデスタルα版（非公式）。展示の直接操作、複数人の同時試着、展示者の許可確認（2026-12-19） |
 
-今回のα版はローカルの更新です。アップロード時の ID は `42cc83f2-5194-4e50-986c-94fe97a12117` です。
+既存のアイテム ID は `42cc83f2-5194-4e50-986c-94fe97a12117` です。2026-12-19 09:25 JST に [実装 2cb6f0f](https://github.com/toM7x7/toMoXRift_item_avatarpedestal-/commit/2cb6f0faa2ac273371bfb8cd4fedc0cc7a1830f2) から v3 をアップロードしました。XRift の応答で名称と `ACTIVE` を確認し、`node scripts/verify-cdn.mjs` で配信中の JavaScript 3本とサムネイルがすべて手元と一致しました。
