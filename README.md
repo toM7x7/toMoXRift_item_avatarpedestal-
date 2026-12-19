@@ -88,5 +88,6 @@ node scripts/thumbnail.mjs
 | 3 | 1ae3b4ff45f4 | アバターペデスタルα版（非公式）。展示の直接操作、複数人の同時試着、展示者の許可確認（2026-12-19） |
 | 4 | d9c854988042 | 鍵と足元のマットを撤去。展示したアバターを直接クリックして試着・解除（2026-12-19） |
 | 5 | 48d6f3e4a2e8 | 試着上限とランプを撤去。同期の分散、表示準備の分割、遠距離の負荷軽減（2026-12-19） |
+| 6 | 2fac31a2f938 | 「みんなで変わろう！」の文鳥サムネイルに更新。アイテムの動作は v5 と同じ（2026-12-19） |
 
-既存のアイテム ID は `42cc83f2-5194-4e50-986c-94fe97a12117` です。2026-12-19 09:56 JST に [実装 befd508](https://github.com/toM7x7/toMoXRift_item_avatarpedestal-/commit/befd5082d0691ee59ced0358077efad798993a4a) から v5 をアップロードしました。XRift の応答で名称と `ACTIVE` を確認し、`node scripts/verify-cdn.mjs` で配信中の JavaScript 3本とサムネイルがすべて手元と一致しました。
+既存のアイテム ID は `42cc83f2-5194-4e50-986c-94fe97a12117` です。2026-12-19 10:20 JST に [更新 b4ecbad](https://github.com/toM7x7/toMoXRift_item_avatarpedestal-/commit/b4ecbadf98147f6156fb7d607c40c88d89ade07c) から v6 をアップロードしました。XRift の応答で名称と `ACTIVE` を確認し、`node scripts/verify-cdn.mjs` で配信中の JavaScript 3本とサムネイルがすべて手元と一致しました。
