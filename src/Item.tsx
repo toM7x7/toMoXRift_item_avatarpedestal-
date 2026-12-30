@@ -7,6 +7,7 @@ import {useConfirm,useFileInput,useSharedFile,useWorldStorage} from '@xrift/worl
 import {Museum,museumConfig} from './museum'
 import {createAbilityInput,type Ability,type AbilityInput} from './henshin/abilities'
 import {Pedestal,TOP,useFurniture,type Furniture} from './furniture'
+import type {Stage} from './stage'
 import {Exhibit,type Room} from './exhibit'
 import {isDisplay,type Display,type Signal} from './meeting'
 import {connectLab} from './dev/control'
@@ -14,7 +15,7 @@ import * as W from './words'
 
 export interface ItemProps{position?:[number,number,number];scale?:number}
 const LEAVE:Ability[]=[{id:'leave',label:W.LEAVE,keys:['KeyB'],xr:{hand:'left',button:4,name:'X'}}]
-const empty={height:0,wearing:false,unreadable:false,away:false,failed:false,changed:false,notice:'',busy:false,remoteError:false,label:'',tryOn:false}
+const empty={hit:null as Stage['hit'],manage:false,height:0,wearing:false,unreadable:false,away:false,failed:false,changed:false,notice:'',busy:false,remoteError:false,label:'',tryOn:false}
 
 export function Item({position,scale=1}:ItemProps){
  const {id}=useItem()
@@ -84,10 +85,11 @@ function Placed({id,kit}:{id:string;kit:Furniture}){
   const changed=!s.look&&(m.unavailable||s.why==='another avatar now')
   const {busy,remoteError}=e.files
   const notice=museum.current?.notice??e.files.notice,label=museum.current?.label??'',tryOn=!!museum.current?.tryOn
-  if(view.height!==height||view.away!==e.away||view.wearing!==wearing||view.unreadable!==unreadable||
+  const manage=!!museum.current?.mine
+  if(view.hit!==s.hit||view.manage!==manage||view.height!==height||view.away!==e.away||view.wearing!==wearing||view.unreadable!==unreadable||
      view.notice!==notice||view.busy!==busy||view.remoteError!==remoteError||
      view.changed!==changed||view.failed!==e.failed||view.label!==label||view.tryOn!==tryOn)
-   setView({height,away:e.away,wearing,unreadable,changed,failed:e.failed,notice,busy,remoteError,label,tryOn})
+   setView({hit:s.hit,manage,height,away:e.away,wearing,unreadable,changed,failed:e.failed,notice,busy,remoteError,label,tryOn})
   const k=1-Math.exp(-8*dt)
   kit.glow.emissiveIntensity+=((height?1.45:0.32)-kit.glow.emissiveIntensity)*k
  })
@@ -104,7 +106,7 @@ function Placed({id,kit}:{id:string;kit:Furniture}){
  const toggle=()=>ref.current?.toggle()
  return <>
   <group ref={top} position={[0,TOP,0]}/>
-  <Interactable id={`${id}:stand`} onInteract={()=>permanent?museum.current?.click():ref.current?.stand()} interactionText={standText} enabled={!!me}>
+  <Interactable id={`${id}:stand`} onInteract={()=>permanent?museum.current?.click():ref.current?.stand()} interactionText={standText} enabled={!!me&&(!view.height||!permanent||view.manage||!view.tryOn)}>
    <Pedestal kit={kit}/>
   </Interactable>
   {!permanent&&!display&&!view.busy&&<Interactable id={`${id}:file`} onInteract={()=>ref.current?.choose()} interactionText="VRMを選んで展示（公開前に確認）" enabled={!!me}>
@@ -116,13 +118,14 @@ function Placed({id,kit}:{id:string;kit:Furniture}){
     <mesh material={kit.brass} position={[0,-0.012,0.02]}><boxGeometry args={[0.012,0.056,0.006]}/></mesh>
    </group>
   </Interactable>}
-  {/* The actual puppet exists only at render time. A cheap permanent hit volume covers the head and torso. */}
-  {view.height>0&&(!permanent||view.tryOn)&&<Interactable id={`${id}:figure`} onInteract={toggle} interactionText={action} enabled={!!me}>
-   <mesh position={[0,TOP+view.height*0.51,0]} scale={[Math.min(0.48,view.height*0.22),view.height*0.99,Math.min(0.32,view.height*0.16)]}>
-    <cylinderGeometry args={[0.95,1,1,12]}/>
-    <meshBasicMaterial visible={false}/>
-   </mesh>
-  </Interactable>}
+  {view.hit&&(!permanent||view.tryOn)&&<group position={[view.hit.center[0],TOP+view.hit.center[1],view.hit.center[2]]}>
+   <Interactable id={`${id}:figure`} onInteract={toggle} interactionText={action} enabled={!!me}>
+    <mesh scale={view.hit.size}>
+     <boxGeometry args={[1,1,1]}/>
+     <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false}/>
+    </mesh>
+   </Interactable>
+  </group>}
   {(view.wearing||view.notice)&&<LeaveHint notice={view.wearing?'':view.notice}/>}
  </>
 }

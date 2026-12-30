@@ -90,7 +90,7 @@ export class SharedExhibit{
    this.tell('XRiftで共有中…')
    error='共有に失敗しました。展示していません。XRiftの共有ファイルを確認してください。'
    // Share exactly the approved bytes, without the local filename.
-   const info=await this.api.uploadSharedFile(new File([bytes],'avatar'+EXT,{type:file.type}),undefined,{
+   const info=await this.api.uploadSharedFile(new File([bytes],'avatar'+EXT,{type:file.type||'application/octet-stream'}),undefined,{
     metadata:{source:SOURCE,pedestal:token},
    })
    if(validId(info.id))cleanup=info.id
@@ -107,7 +107,16 @@ export class SharedExhibit{
    cleanup=undefined
    look=undefined
    this.tell(this.register?'ワールドに展示を登録しました。':'VRMを公開しました。退室前に台を押して片づけてください。')
-  }catch{this.tell(error)}
+  }catch(cause){
+   if(error.startsWith('共有に失敗')){
+    const err=cause as {status?:number;response?:{status?:number};message?:string}|null
+    const code=err?.response?.status??err?.status??String(err?.message??'').match(/\b[45]\d\d\b/)?.[0]
+    if(Number(code)===400)error='XRiftがVRMの共有リクエストを受け付けませんでした（400）。登録していません。'
+    if(Number(code)===413)error='ファイルがXRiftの共有上限を超えています。小さいVRMを選んでください。'
+    if([401,403].includes(Number(code)))error='XRiftの共有権限を確認できません。ログイン状態を確認してください。'
+   }
+   this.tell(error)
+  }
   finally{
    if(seq!==this.generation&&look)this.tell('台の状態が変わったため、展示を中止しました。')
    look?.dispose()

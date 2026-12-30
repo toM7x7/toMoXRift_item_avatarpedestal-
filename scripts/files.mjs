@@ -57,8 +57,9 @@ await ctx.addInitScript(({url})=>{
  window.__pedFiles={
   async uploadSharedFile(file,_progress,{metadata}){
    calls.uploads++
+   if(!file.type)throw Error("Empty upload MIME")
    if(calls.mode==='reject')throw Error('unavailable')
-   const result={fileName:file.name,id:'mock-'+calls.uploads,fileSize:file.size,metadata,publicUrl:url}
+   const result={contentType:file.type,fileName:file.name,id:'mock-'+calls.uploads,fileSize:file.size,metadata,publicUrl:url}
    await window.saveInfo(result)
    return result
   },
@@ -72,6 +73,7 @@ await ctx.addInitScript(({url})=>{
 },{url})
 async function open(id,extra=''){
  const p=await ctx.newPage()
+ p.setDefaultNavigationTimeout(120000)
  p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
  await p.goto('http://127.0.0.1:5464/?lab&room='+room+'&as='+id+extra)
  await p.waitForFunction(()=>window.__ped?.ready(),null,{timeout:45000})
@@ -123,6 +125,7 @@ try{
  await select(a,true)
  await shown(a)
  assert.equal(info.fileName,'avatar.vrm')
+ assert.ok(info.contentType)
  assert.equal(info.metadata.source,'avatar-pedestal')
  assert.equal(await a.evaluate(()=>__ped.stage().worn.size),0)
  assert.equal(reads,0)
@@ -176,7 +179,22 @@ try{
  await a.close()
  a=await open('user-a','&museum=fixed')
  await shown(a)
- await click(a,':figure')
+ assert.match(await a.evaluate(()=>{
+  const {THREE,scene}=__ped
+  const hit=__ped.stage().hit
+  const point=new THREE.Vector3(...hit.center)
+  point.y+=.2
+  const ray=new THREE.Raycaster(point.clone().add(new THREE.Vector3(0,0,2)),new THREE.Vector3(0,0,-1),0,4)
+  ray.layers.set(11)
+  for(const result of ray.intersectObjects(scene.children,true)){
+   for(let o=result.object;o;o=o.parent)if(o.userData.onInteract&&o.userData.enabled){
+    const {id,onInteract}=o.userData
+    onInteract(id)
+    return id
+   }
+  }
+  return ''
+ }),/:figure$/)
  await a.waitForFunction(()=>__ped.stage().worn.get('user-a')?.status==='worn')
  await a.close()
  console.log('PASS world asset via SDK Item, display and try modes')
@@ -220,7 +238,10 @@ try{
  b=await open('user-me','&museum=open')
  await shown(b)
  assert.match(await b.evaluate(()=>__ped.text(':stand')),/user-a.*試着/)
- await click(b,':stand')
+ assert.equal(await b.evaluate(()=>__ped.click(':stand')),false)
+ await click(b,':figure')
+ await b.waitForFunction(()=>__ped.stage().worn.get('user-me')?.status==='worn')
+ await click(b,':figure')
  assert.equal(records.size,2)
  await a.bringToFront()
  a.once('dialog',d=>d.accept())

@@ -1,4 +1,4 @@
-import {Matrix4,Quaternion,Vector3,type Object3D,type Scene} from 'three'
+import {Box3,Matrix4,Quaternion,Vector3,type Object3D,type Scene} from 'three'
 import {managerFor,type RenderHook,type Wearer} from './henshin/reader'
 import {atEase,Look,type BodySign,type Puppet} from './look'
 import {selectActorRig} from './pose-lib/adapters/xrift.mjs'
@@ -35,6 +35,9 @@ export class Stage{
  /** why there is no look yet (console and the dev page) */
  why=''
  shown:Puppet|null=null
+ // A puppet is detached between renders. Measure the posed skin once while its
+ // bone matrices are current, then keep only a pick volume in pedestal space.
+ hit:{center:[number,number,number];size:[number,number,number]}|null=null
  readonly worn=new Map<string,Worn>()
  private triedAt=-Infinity
  private t=0
@@ -96,12 +99,24 @@ export class Stage{
    const heading=Math.atan2(fwd.x,fwd.z)
    atEase(u,heading,this.t)
    u.place(u.stand(at,pos,heading,u.look.size*scl.y,0))
+   if(!this.hit&&scl.y>0){
+    const box=new Box3().setFromObject(u.root,true).applyMatrix4(o.matrixWorld.clone().invert())
+    const center=box.getCenter(new Vector3()),size=box.getSize(new Vector3())
+    if(!box.isEmpty()&&[...center,...size].every(Number.isFinite)){
+     const w=Math.min(1.55,Math.max(.38,size.x+.09))
+     const d=Math.min(.96,Math.max(.32,size.z+.08))
+     const bottom=Math.max(.015,box.min.y-.025)
+     const h=Math.max(.28,Math.min(3.5,box.max.y+.055-bottom))
+     this.hit={center:[center.x,bottom+h/2,center.z],size:[w,h,d]}
+    }
+   }
    u.enter(this.scene)
   }catch(error){this.broken=true;u.leave();console.warn('[avatar-pedestal] the look could not be drawn',error)}
  }
  private clear(){
   for(const x of this.worn.values())x.dispose()
   this.worn.clear()
+  this.hit=null
   this.shown?.dispose();this.shown=null
   // (the look itself is kept by keep.ts: it outlives this stage)
   this.look=null
