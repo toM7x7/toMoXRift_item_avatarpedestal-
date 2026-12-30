@@ -57,7 +57,7 @@ await ctx.addInitScript(({url})=>{
  window.__pedFiles={
   async uploadSharedFile(file,_progress,{metadata}){
    calls.uploads++
-   if(!file.type)throw Error("Empty upload MIME")
+   if(file.type!=='model/gltf-binary'||file.name!=='avatar.glb')throw Error("Invalid GLB upload metadata")
    if(calls.mode==='reject')throw Error('unavailable')
    const result={contentType:file.type,fileName:file.name,id:'mock-'+calls.uploads,fileSize:file.size,metadata,publicUrl:url}
    await window.saveInfo(result)
@@ -124,7 +124,7 @@ try{
  await a.evaluate(()=>calls.mode='ok')
  await select(a,true)
  await shown(a)
- assert.equal(info.fileName,'avatar.vrm')
+ assert.equal(info.fileName,'avatar.glb')
  assert.ok(info.contentType)
  assert.equal(info.metadata.source,'avatar-pedestal')
  assert.equal(await a.evaluate(()=>__ped.stage().worn.size),0)

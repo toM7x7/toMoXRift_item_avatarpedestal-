@@ -1,7 +1,7 @@
 import type {SharedFileInfo,useConfirm,useFileInput,useSharedFile} from '@xrift/world-components'
 import {tag,validId,type Display,type FileSource} from './meeting'
 import type {Look} from './look'
-import {download,EXT,fromFile,inspect,LIMIT,sharedPath,SOURCE} from './vrm'
+import {download,EXT,SHARED_EXT,fromFile,inspect,LIMIT,sharedPath,SOURCE} from './vrm'
 
 export type FileTools=ReturnType<typeof useConfirm>&ReturnType<typeof useFileInput>&ReturnType<typeof useSharedFile>
 const uploaded=new WeakMap<Look,string>()
@@ -74,7 +74,7 @@ export class SharedExhibit{
    const agreed=await this.api.requestConfirm({
     title:'VRMを公開して展示しますか？',
     message:[name+'（'+(file.size/1048576).toFixed(2)+' MiB）',
-     '元のVRMをXRiftの共有ファイルにアップロードします。公開URLを知る人は部屋の外でもファイルを保存できます。',
+     '元のVRMを内容を変えずにGLB形式でXRiftの共有ファイルにアップロードします。公開URLを知る人は部屋の外でもファイルを保存できます。',
      this.displayOnly?'この台は展示のみです。':'部屋のみんなが試着できます。',
      this.register?'ワールドに公開URLを記録し、退室後も展示します。撤去後もファイルが残る場合があり、コピーは回収できません。':
       '退室してもファイルが残る場合があります。展示を片づけても保存済みのコピーは回収できません。',
@@ -89,8 +89,8 @@ export class SharedExhibit{
    const token=tag()
    this.tell('XRiftで共有中…')
    error='共有に失敗しました。展示していません。XRiftの共有ファイルを確認してください。'
-   // Share exactly the approved bytes, without the local filename.
-   const info=await this.api.uploadSharedFile(new File([bytes],'avatar'+EXT,{type:file.type||'application/octet-stream'}),undefined,{
+   // inspect() verified a self-contained GLB 2.0 with a VRM humanoid.
+   const info=await this.api.uploadSharedFile(new File([bytes],'avatar'+SHARED_EXT,{type:'model/gltf-binary'}),undefined,{
     metadata:{source:SOURCE,pedestal:token},
    })
    if(validId(info.id))cleanup=info.id

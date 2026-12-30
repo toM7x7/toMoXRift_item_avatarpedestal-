@@ -7,6 +7,7 @@ import {validId} from './meeting'
 
 export const LIMIT=30*1024*1024
 export const EXT='.vrm'
+export const SHARED_EXT='.glb'
 export const SOURCE='avatar-pedestal'
 const CDN='https://assets.xrift.net/'
 function check(ok:unknown):asserts ok{if(!ok)throw new Error('Unsupported shared avatar')}
@@ -80,7 +81,7 @@ export async function fromFile(bytes:ArrayBuffer,sign:BodySign|null){
 
 type SharedAsset=Pick<SharedFileInfo,'id'|'fileName'|'fileSize'|'publicUrl'|'metadata'>
 export function sharedPath(info:SharedAsset,token:string){
- check(validId(info.id)&&info.metadata?.source===SOURCE&&info.metadata.pedestal===token&&info.fileName.toLowerCase().endsWith(EXT))
+ check(validId(info.id)&&info.metadata?.source===SOURCE&&info.metadata.pedestal===token&&[EXT,SHARED_EXT].some(ext=>info.fileName.toLowerCase().endsWith(ext)))
  check(Number.isSafeInteger(info.fileSize)&&info.fileSize>0&&info.fileSize<=LIMIT)
  const url=new URL(info.publicUrl)
  check(url.origin+'/'===CDN&&!url.username&&!url.password&&url.pathname.length>1)
