@@ -183,6 +183,7 @@ export class Look{
  prepare(){this.first??=new Puppet(this)}
  puppet(){const p=this.first;this.first=null;return p??new Puppet(this)}
 
+ releaseFile?:()=>void
  dispose(){
   this.first?.dispose();this.first=null
   for(const x of this.materials)x.dispose()
@@ -192,6 +193,8 @@ export class Look{
    if(this.spent.delete(p.geometry))p.geometry.dispose()
    p.from=null
   }
+  this.releaseFile?.()
+  this.releaseFile=undefined
  }
 }
 

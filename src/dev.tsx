@@ -9,6 +9,7 @@ import mannequinUrl from '../dev-assets/mannequin.glb?url'
 import {createRoot} from 'react-dom/client'
 import * as THREE from 'three'
 import {Item} from './Item'
+import {MuseumPedestal} from '../world/MuseumPedestal'
 import type {Stage} from './stage'
 import {bone,HostAvatar,makePerson,type Person} from './dev/person'
 import {joinRoom} from './dev/room'
@@ -131,6 +132,9 @@ function Driver(){
 /** the item, built anew whenever the lab says so (as when the platform redraws it) */
 function Rebuilt(){
  const n=useSyncExternalStore(subscribe,()=>built)
+ const test=params.get('museum')
+ if(test)return <MuseumPedestal key={n} placementId="lab" mode={params.has('display')?'display':'try'}
+  {...(test==='fixed'?{vrm:'world-test.vrm',revision:'1'}:test==='open'?{access:'open' as const}:test==='closed'?{access:'closed' as const}:{exhibitorId:'user-me',exhibitorName:'Artist'})}/>
  return <ItemProvider key={n} id="ped-lab" placedBy={ME}><Item/></ItemProvider>
 }
 function Crowd(){
@@ -154,6 +158,9 @@ function Lab(){
  const serverClock=useMemo(()=>({now:nowMs,uncertainty:10,synced:true,trustworthy:true,timeJumpCount:0,lastTimeJumpMs:0}),[])
  return(
   <XRiftProvider baseUrl="/" usersImplementation={users} serverClockImplementation={serverClock} viewpointImplementation={viewpoint}
+   itemLoaderImplementation={{load:async()=>({Item,sceneUrl:'/'})}}
+   worldStorageImplementation={(window as Window & {__pedStorage?:import('@xrift/world-components').WorldStorageContextValue}).__pedStorage}
+   sharedFileImplementation={(window as Window & {__pedFiles?:import('@xrift/world-components').SharedFileContextValue}).__pedFiles}
    instanceStateImplementation={instanceState} instanceEventImplementation={room?.eventImplementation}
    placementMode={params.has('preview')?'preview':'placed'}>
    <div style={{width:'100vw',height:'100vh'}}>

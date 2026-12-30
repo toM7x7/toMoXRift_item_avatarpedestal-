@@ -7,7 +7,7 @@ import {Worn} from './wear'
 /**
  * What one pedestal draws on this screen: the look on the stand, and the people who have taken it.
  *
- * Every screen takes the look by itself, from the owner's avatar in its own scene. The bodies are put in the scene
+ * Every screen takes the look from its own scene or a separately parsed shared file. The bodies are put in the scene
  * only for the length of each render: the other 変身 items, and this one, look for "the skeleton that belongs to
  * nobody else" to find the local avatar, and a second skeleton standing about would confuse them.
  */

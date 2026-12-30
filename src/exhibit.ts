@@ -2,6 +2,7 @@ import {Vector3,type Scene,type Object3D} from 'three'
 import type {UsersContextValue} from '@xrift/world-components'
 import {clearLook,keep,kept,unmounted} from './keep'
 import type {Look} from './look'
+import {SharedExhibit,type FileTools} from './sharedExhibit'
 import type {Wearer} from './henshin/reader'
 import {Stage,takeLook} from './stage'
 import {keyOf,Meeting,tag,type Display,type Message,type Signal} from './meeting'
@@ -9,9 +10,10 @@ import {keyOf,Meeting,tag,type Display,type Message,type Signal} from './meeting
 // If the host remounts the item, only the same scene's exact cached look carries its permissions.
 const sessions=new WeakMap<Look,Meeting>()
 const SETTLE_MS=10000,ABSENT_MS=5000
-export type Room={users:UsersContextValue;now:()=>number;emit:(s:Signal)=>void;publish:(d:Display|null)=>void}
+export type Room={users:UsersContextValue;now:()=>number;emit:(s:Signal)=>void;publish:(d:Display|null)=>void;files:FileTools}
 export class Exhibit {
  readonly stage:Stage
+ readonly files:SharedExhibit
  display:Display|null=null
  meeting=new Meeting()
  private since:number
@@ -26,9 +28,21 @@ export class Exhibit {
  private pool=new Map<string,Wearer>()
  away=false
  failed=false
+ private museum=false
+ install(token:string,look:Look){
+  this.museum=true
+  this.stage.setLook(null)
+  this.meeting=new Meeting()
+  this.display={owner:'@museum',token,source:{kind:'scene',sign:look.sign}}
+  this.meeting.begin(this.display,this.me)
+  this.meeting.confirmed=true
+  this.stage.setLook(look)
+  this.nextQuery=this.nextSweep=0
+ }
 
  constructor(private scene:Scene,private id:string,top:()=>Object3D|null,private room:Room){
   this.stage=new Stage(scene,top)
+  this.files=new SharedExhibit(room.files)
   this.since=room.now()
  }
  private get me(){return this.room.users.localUser?.id??''}
@@ -39,6 +53,10 @@ export class Exhibit {
 
  bind(d:Display|null,ownAction=false){
   const old=this.display
+  if((old&&keyOf(old))!==(d&&keyOf(d))){
+   this.files.reset()
+   if(old?.source.kind==='file'&&old.owner===this.me)this.files.clearOwned(this.stage.look)
+  }
   this.display=d
   if(!d){
    this.stage.setLook(null)
@@ -73,13 +91,22 @@ export class Exhibit {
   this.room.publish(d)
   this.report()
  }
+ choose(){
+  if(this.display||!this.me)return
+  this.files.choose(this.me,(next,look)=>{
+   keep(this.scene,this.id,keyOf(next),look)
+   this.commit(next)
+  })
+ }
  stand(){
   const d=this.display
   if(!this.me)return
   if(d){
    if(d.owner===this.me||(this.away&&!this.present(d.owner)))this.commit(null)
+   else if(this.files.remoteError){this.files.remoteError=false;this.nextQuery=0}
    return
   }
+  if(this.files.busy)return
   const person=this.person(this.me)
   if(!person)return
   const r=takeLook(this.scene,person,null)
@@ -102,11 +129,14 @@ export class Exhibit {
  private report(){
   const d=this.display,m=this.meeting
   if(!d)return
-  if(m.confirmed&&d.owner===this.me&&this.stage.look)
-   this.send({kind:'offer',live:this.stage.look.sourcePresent(this.scene)})
+  if(m.confirmed&&d.owner===this.me&&this.stage.look){
+   if(d.source.kind==='file')this.send({kind:'offer',fileId:d.source.fileId,live:true})
+   else this.send({kind:'offer',live:this.stage.look.sourcePresent(this.scene)})
+  }
   if(m.joined!==null)this.send({kind:'wear',joined:m.joined})
  }
  receive(sender:string,signal:Signal,stamp:number){
+  if(this.museum&&signal?.kind==='offer')return
   const now=this.room.now(),m=this.meeting
   if(!this.display||!this.me||!this.present(sender))return
   const action=m.receive(sender,signal,stamp,now)
@@ -151,14 +181,14 @@ export class Exhibit {
   const m=this.meeting,s=this.stage
   this.presentIds.clear()
   for(const u of this.room.users.remoteUsers)this.presentIds.add(u.id)
-  this.away=this.gone(d.owner,now)
+  this.away=!this.museum&&this.gone(d.owner,now)
   m.expire(now)
   for(const id of m.who)if(this.gone(id,now))this.departed(id)
   for(const id of this.pool.keys())if(id!==d.owner&&!m.has(id))this.pool.delete(id)
   for(const id of this.absent.keys())if(id!==d.owner&&!m.has(id))this.absent.delete(id)
   // A fresh viewer asks the owner to vouch for the current display, and wearers to announce themselves.
   if(now>=this.nextQuery){
-   if(!this.nextQuery||(!this.away&&this.me!==d.owner&&(!m.confirmed||(!s.look&&!m.unavailable))))
+   if(!this.nextQuery||(!this.away&&this.me!==d.owner&&(!m.confirmed||(!s.look&&!m.unavailable&&!this.files.remoteError))))
     this.send({kind:'query'})
    this.nextQuery=now+(m.confirmed?3500:2000)
   }
@@ -178,9 +208,17 @@ export class Exhibit {
   if(now>=this.nextSweep){this.sweep(d,now);this.nextSweep=now+250}
   // Do not copy a later outfit on the strength of a body signature alone.
   if(!s.look&&m.confirmed&&now<m.liveUntil&&this.present(d.owner)){
-   const person=this.person(d.owner)
-   const look=person&&s.seek(person,d.source.sign)
-   if(look){keep(this.scene,this.id,keyOf(d),look);sessions.set(look,m)}
+   if(d.source.kind==='file'){
+    void this.files.resolve(d.source,d.token,look=>{
+     s.setLook(look)
+     keep(this.scene,this.id,keyOf(d),look)
+     sessions.set(look,m)
+    })
+   }else{
+    const person=this.person(d.owner)
+    const look=person&&s.seek(person,d.source.sign)
+    if(look){keep(this.scene,this.id,keyOf(d),look);sessions.set(look,m)}
+   }
   }
   this.people.length=0
   if(s.look&&m.confirmed)for(const id of m.who){
@@ -193,5 +231,5 @@ export class Exhibit {
   }
   s.update(now/1000,this.people)
  }
- dispose(){this.stage.dispose();unmounted(this.scene,this.id)}
+ dispose(){this.files.reset();this.stage.dispose();if(!this.museum)unmounted(this.scene,this.id)}
 }

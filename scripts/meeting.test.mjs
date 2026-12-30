@@ -11,10 +11,28 @@ function guest(){
  m.begin(d,'visitor')
  return m
 }
-test('only a valid scene reference is accepted',()=>{
+test('invalid scene and catalog references are rejected',()=>{
  assert.ok(isDisplay(d))
  for(const v of [null,{},42,{...d,source:{kind:'catalog',avatarId:'test'}},{...d,source:{kind:'scene',sign:[null,0,0,123]}},{...d,round:'closed'},{...d,token:''}])
   assert.equal(isDisplay(v),false)
+})
+test('file offers must match the host and the specific file, even with a reused token',()=>{
+ const file=fileId=>({...d,source:{...d.source,kind:'file',fileId}})
+ assert.ok(isDisplay(file('item-1')))
+ for(const id of [null,'','https://test.invalid/',42,'x'.repeat(129)])assert.equal(isDisplay(file(id)),false)
+ const m=guest()
+ m.begin(file('item-1'),'visitor')
+ const ok={...offer,fileId:'item-1'}
+ m.receive('host',offer,1,1)
+ m.receive('host',{...offer,fileId:'other'},2,2)
+ m.receive('guest',ok,3,3)
+ assert.equal(m.confirmed,false)
+ m.receive('host',ok,4,4)
+ assert.ok(m.toggle(5))
+ m.begin(file('other'),'visitor')
+ m.receive('host',ok,6,6)
+ assert.equal(m.confirmed,false)
+ assert.equal(m.joined,null)
 })
 test('only an owner offer authorizes copying and only local input dresses the local user',()=>{
  const m=guest()

@@ -10,9 +10,9 @@ const scripts=['remoteEntry.js',/^__federation_expose_Item-[\w-]+\.js$/,/^__fede
 const forbidden=[
  ['lab hook',/\b__ped(?:estalDev)?\b/],
  ['local path',/\/@fs\/|[a-z]:[\\/](?!\/)|xrift-avatar-pose-control|dev-assets|file:\/\//i],
- ['model or loader',/\.(?:vrm|glb|gltf)\b|@pixiv\/three-vrm|VRMLoaderPlugin|GLTFLoader|^glTF/i],
+ ['model or bundled loader',/[\w/.-]\.(?:vrm|glb|gltf)\b|@pixiv\/three-vrm|VRMLoaderPlugin|class GLTFLoader|^glTF/i],
  ['embedded data or source map',/data:[\w.+-]+\/|;base64,|sourceMappingURL\s*=/i],
- ['direct request or storage',/\b(?:fetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|localStorage|sessionStorage|indexedDB|caches\.)/],
+ ['unexpected request or storage',/\b(?:fetch\s*\((?!["']https:\/\/assets\.xrift\.net\/["']\s*\+\s*path,)|XMLHttpRequest|WebSocket|sendBeacon|localStorage|sessionStorage|indexedDB|caches\.)/],
 ]
 
 // Keep the list closed. A new output (including a directory or symlink) needs explicit review.
