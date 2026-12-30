@@ -90,6 +90,7 @@ export class Museum{
   return record
  }
  private clear(){
+  this.e.leave()
   const old=this.e.stage.look
   this.e.stage.setLook(null)
   old?.dispose()

@@ -5,7 +5,7 @@ import type {Look} from './look'
 import {SharedExhibit,type FileTools} from './sharedExhibit'
 import type {Wearer} from './henshin/reader'
 import {Stage,takeLook} from './stage'
-import {keyOf,Meeting,tag,type Display,type Message,type Signal} from './meeting'
+import {claimOutfit,releaseOutfit,keyOf,Meeting,tag,type Display,type Message,type Signal} from './meeting'
 
 // If the host remounts the item, only the same scene's exact cached look carries its permissions.
 const sessions=new WeakMap<Look,Meeting>()
@@ -29,7 +29,17 @@ export class Exhibit {
  away=false
  failed=false
  private museum=false
+ private wearer=''
+ private relinquish=()=>this.leave()
+ private release(){
+  if(!this.wearer)return
+  releaseOutfit(this.scene,this.wearer,this.relinquish)
+  this.stage.worn.get(this.wearer)?.dispose()
+  this.stage.worn.delete(this.wearer)
+  this.wearer=''
+ }
  install(token:string,look:Look){
+  this.release()
   this.museum=true
   this.stage.setLook(null)
   this.meeting=new Meeting()
@@ -54,6 +64,7 @@ export class Exhibit {
  bind(d:Display|null,ownAction=false){
   const old=this.display
   if((old&&keyOf(old))!==(d&&keyOf(d))){
+   this.release()
    this.files.reset()
    if(old?.source.kind==='file'&&old.owner===this.me)this.files.clearOwned(this.stage.look)
   }
@@ -80,6 +91,10 @@ export class Exhibit {
    this.away=false
   }
   this.meeting.begin(d,this.me,ownAction)
+  if(this.meeting.joined!==null){
+   this.wearer=this.me
+   claimOutfit(this.scene,this.me,this.relinquish)
+  }
   this.nextQuery=0
   this.nextReply=0
   this.replyAt=Infinity
@@ -120,6 +135,11 @@ export class Exhibit {
   if(!this.me||!this.stage.look||!this.display)return
   const now=this.room.now()
   if(this.meeting.toggle(now)){
+   if(this.meeting.joined===null)this.release()
+   else{
+    this.wearer=this.me
+    claimOutfit(this.scene,this.me,this.relinquish)
+   }
    this.send({kind:'wear',joined:this.meeting.joined})
    this.nextReport=now+12000+Math.random()*3000
   }
@@ -231,5 +251,5 @@ export class Exhibit {
   }
   s.update(now/1000,this.people)
  }
- dispose(){this.files.reset();this.stage.dispose();if(!this.museum)unmounted(this.scene,this.id)}
+ dispose(){this.leave();this.release();this.files.reset();this.stage.dispose();if(!this.museum)unmounted(this.scene,this.id)}
 }

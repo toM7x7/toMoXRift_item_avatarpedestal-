@@ -26,6 +26,24 @@ export type Message=
 export type Signal={token:string}&Message
 interface Entry{joined:number;seen:number}
 
+// Separate federation modules share the scene, but not module-level maps.
+const activeKey=Symbol.for('avatar-pedestal.active.v1')
+type Host={[activeKey]?:Map<string,()=>void>}
+export function claimOutfit(scene:object,user:string,leave:()=>void){
+ const host=scene as Host
+ if(!host[activeKey])Object.defineProperty(host,activeKey,{value:new Map(),configurable:true})
+ const active=host[activeKey]!
+ const previous=active.get(user)
+ active.set(user,leave)
+ if(previous!==leave)previous?.()
+}
+export function releaseOutfit(scene:object,user:string,leave:()=>void){
+ const host=scene as Host,active=host[activeKey]
+ if(active?.get(user)!==leave)return
+ active.delete(user)
+ if(!active.size)delete host[activeKey]
+}
+
 /** No shared read/modify/write roster. Each participant speaks for themselves.
  * Only the exhibitor can confirm the original source. A new display invalidates old messages. */
 export class Meeting{

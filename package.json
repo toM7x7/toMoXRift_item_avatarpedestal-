@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && vite build --mode item && npm run check:dist",
     "check:dist": "node scripts/check-dist.mjs",
-    "test": "node --experimental-strip-types --test scripts/meeting.test.mjs",
+    "test": "node --experimental-strip-types --test scripts/meeting.test.mjs scripts/outfit.test.mjs",
     "test:lab": "node scripts/reader.mjs && node scripts/meeting.mjs && node scripts/capture.mjs"
   },
   "dependencies": {
